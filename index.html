@@ -1,0 +1,1912 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Um! Vira — dois lados, um só baralho</title>
+<meta name="description" content="Um! Vira: jogo de cartas de dupla face (Lado Claro / Lado Escuro) jogável no browser, contra 1 a 5 adversários.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='50' height='100' fill='%23176B8A'/%3E%3Crect x='50' width='50' height='100' fill='%23160A2E'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23FFC94D'%3E%E2%9F%B3%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --gold:#FFC94D; --cream:#FFF6E0; --ink:#14213D; --muted:#C9D6F2; --muted2:#9FB0CC;
+  --panel:rgba(20,33,61,.94); --line:#5A6B8C; --danger:#D62839; --accent:#1E6EC8;
+  --card-w:82px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color:var(--cream); min-height:100dvh;
+  background:linear-gradient(180deg,#14507E 0%,#176B8A 52%,#0E5B43 100%);
+  transition:background .6s ease;
+}
+body.dark-side{background:linear-gradient(180deg,#07030F 0%,#160A2E 55%,#2A0A1E 100%)}
+body.menu-bg{background:linear-gradient(90deg,#14507E 0%,#176B8A 49.6%,#FFC94D 49.6%,#FFC94D 50.4%,#160A2E 50.4%,#07030F 100%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(circle 1.6px, rgba(255,214,120,.55) 98%, transparent),
+                   radial-gradient(circle 1.4px, rgba(255,255,255,.35) 98%, transparent);
+  background-size:173px 311px, 211px 257px; background-position:12px 30px, 90px 140px}
+body.dark-side::before{background-image:radial-gradient(circle 1.6px, rgba(255,122,192,.6) 98%, transparent),
+                   radial-gradient(circle 1.4px, rgba(255,255,255,.35) 98%, transparent)}
+#app{position:relative;max-width:640px;margin:0 auto;padding:10px 14px 18px;min-height:100dvh;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border:0}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* ---------- botões genéricos ---------- */
+.btn{display:block;width:100%;padding:14px 16px;border-radius:16px;font-weight:700;font-size:17px;
+  background:rgba(255,255,255,.93);color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.35);transition:transform .08s,filter .15s}
+.btn:active{transform:translateY(2px)}
+.btn.primary{background:var(--gold);color:var(--ink);font-size:19px}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.selected{background:var(--accent);color:#fff;box-shadow:0 0 0 2.4px var(--gold),0 3px 0 rgba(0,0,0,.35)}
+.btn:disabled{background:#3A4763;color:#9FB0CC;cursor:default;box-shadow:none}
+.btn.small{padding:11px 8px;font-size:15px}
+
+/* ---------- menu ---------- */
+.logo-fan{display:flex;justify-content:center;margin:26px 0 4px;height:calc(var(--card-w)*1.45)}
+.logo-fan .card{margin:0 calc(var(--card-w)*-0.19);transform-origin:50% 85%}
+.logo-fan .card:nth-child(1){transform:rotate(-21deg)} .logo-fan .card:nth-child(2){transform:rotate(-7deg)}
+.logo-fan .card:nth-child(3){transform:rotate(7deg)} .logo-fan .card:nth-child(4){transform:rotate(21deg)}
+h1.title{text-align:center;font-size:clamp(38px,10vw,52px);letter-spacing:1px;margin:10px 0 2px;color:var(--cream);
+  text-shadow:0 3px 10px rgba(0,0,0,.45)}
+.subtitle{text-align:center;color:var(--muted);margin:0 0 20px;font-size:15.5px}
+.seg-label{font-weight:700;color:var(--muted);font-size:14.5px;margin:14px 2px 7px}
+.seg{display:flex;gap:8px}
+.seg .btn{flex:1;padding:11px 4px;font-size:15.5px}
+.menu-actions{margin-top:22px;display:grid;gap:10px}
+.stats-line{text-align:center;color:var(--muted2);font-size:13.5px;margin-top:16px}
+
+/* ---------- regras ---------- */
+.rules{overflow-y:auto;padding-right:4px;line-height:1.5;font-size:15.5px}
+.rules h2{text-align:center;font-size:28px;margin:14px 0 12px}
+.rules p{margin:0 0 12px}
+.rules .back{margin-top:14px}
+
+/* ---------- mesa ---------- */
+.topbar{display:flex;align-items:center;gap:8px}
+.side-indicator{font-weight:800;font-size:16px;color:var(--gold);white-space:nowrap}
+body.dark-side .side-indicator{color:#FF7AC0}
+.mode-label{flex:1;text-align:center;color:var(--muted);font-size:13.5px;white-space:nowrap;overflow:hidden}
+.pause-btn{width:44px;height:40px;border-radius:12px;background:rgba(255,255,255,.93);color:var(--ink);font-size:17px;font-weight:700}
+.score-chips{display:flex;gap:6px;margin:10px 0 4px}
+.chip{flex:1 1 0;min-width:0;text-align:center;padding:6px 2px;border-radius:999px;font-size:13px;font-weight:700;
+  background:rgba(58,71,99,.55);border:1.5px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.turn{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.legend{text-align:center;color:var(--muted2);font-size:11.5px;margin:5px 0 2px}
+.opponents{display:flex;align-items:flex-start}
+.opp{flex:1 1 0;min-width:0;background:none;color:inherit;padding:2px 1px 4px;border-radius:14px;display:flex;flex-direction:column;align-items:center}
+.opp:active{background:rgba(255,255,255,.08)}
+.avatar{position:relative;width:44px;height:44px;border-radius:50%;border:2.4px solid #fff;color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:none}
+.opp.turn .avatar{box-shadow:0 0 0 3.5px var(--gold);animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,201,77,.55)}}
+.uno-bubble{position:absolute;top:-9px;right:-24px;background:var(--gold);color:var(--ink);font-size:12.5px;
+  font-weight:800;border-radius:999px;padding:2px 8px;z-index:3}
+.opp-name{margin-top:5px;max-width:100%;padding:3px 8px;border-radius:999px;font-size:12.5px;font-weight:700;color:#fff;
+  background:rgba(20,33,61,.75);border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opp-name.one{background:var(--danger)}
+.opp-fan{display:flex;flex-wrap:wrap;justify-content:center;margin-top:6px;min-height:52px;align-content:flex-start}
+.opp-fan .mini{margin-left:-13px}
+.opp-fan .mini:first-child{margin-left:0}
+.opp-fan.rows2 .mini{margin-top:-16px}
+.opp-fan.rows2 .mini:nth-child(-n+8){margin-top:0}
+body.many-bots .avatar{width:34px;height:34px;font-size:14.5px}
+body.many-bots .opp-name{font-size:11px;padding:3px 5px}
+body.many-bots .opp-fan .mini{margin-left:-16px}
+.thinking{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+
+.table{position:relative;margin-top:8px;padding:16px 6px 10px;border-radius:50%/38%;
+  background:rgba(255,255,255,.10);border:2px solid rgba(255,201,77,.45)}
+.piles{display:flex;justify-content:center;align-items:flex-start;gap:clamp(38px,14vw,86px)}
+.pile{text-align:center;background:none;color:inherit;padding:0}
+.pile .pile-label{display:block;margin-top:7px;color:var(--muted);font-size:12.5px}
+.pile.draw-pile .card-back{transition:box-shadow .2s}
+.pile.can-draw .card-back{box-shadow:0 0 0 3px var(--gold),0 6px 14px rgba(0,0,0,.4)}
+.pile .card{transform:rotate(-4deg)}
+.center-info{position:absolute;left:50%;top:50%;transform:translate(-50%,-58%);text-align:center;pointer-events:none}
+.direction{font-size:34px;color:var(--gold);font-weight:800;line-height:1;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.color-chip{display:inline-block;margin-top:6px;padding:5px 14px;border-radius:999px;font-weight:800;font-size:14px;
+  border:1.6px solid #fff;white-space:nowrap}
+.flip-banner{position:fixed;left:0;right:0;top:40%;padding:26px 10px;text-align:center;z-index:40;pointer-events:none;
+  background:rgba(0,0,0,.6);font-size:clamp(28px,8vw,40px);font-weight:900;letter-spacing:1px;color:var(--gold);
+  animation:banner 1.15s ease forwards}
+.flip-banner.dark{color:#FF7AC0}
+@keyframes banner{0%{opacity:0;transform:scale(.92)}18%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+.message{margin-top:12px;background:rgba(20,33,61,.85);border:1.4px solid var(--line);border-radius:16px;
+  padding:12px 15px;font-size:14.5px;line-height:1.45;min-height:58px;display:flex;align-items:center}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions .btn{flex:1;padding:13px 4px;font-size:15.5px}
+.hand-label{text-align:center;font-size:13.5px;font-weight:700;color:var(--muted);margin:12px 0 4px}
+.hand-label.my-turn{color:var(--gold)}
+.hand{display:flex;overflow-x:auto;overflow-y:hidden;padding:22px 8px 10px;scrollbar-width:thin;justify-content:flex-start}
+.hand.centered{justify-content:center}
+.hand .card-btn{background:none;padding:0;margin-left:calc(var(--card-w)*-0.36);flex:none;border-radius:12px;transition:transform .18s}
+.hand .card-btn:first-child{margin-left:0}
+.hand .card-btn.playable{transform:translateY(-16px)}
+.hand .card-btn.suggested{transform:translateY(-26px)}
+.hand .card-btn:active{transform:translateY(-20px) scale(1.04)}
+
+/* ---------- cartas ---------- */
+.card{position:relative;width:var(--card-w);aspect-ratio:1/1.45;border-radius:calc(var(--card-w)*.14);
+  background:#fff;box-shadow:0 4px 10px rgba(0,0,0,.45);flex:none;user-select:none}
+.card.dark-frame{background:#101018;box-shadow:0 0 0 1.6px #8E6BC8,0 4px 10px rgba(0,0,0,.55)}
+.card .inner{position:absolute;inset:7%;border-radius:calc(var(--card-w)*.11);overflow:hidden}
+.card .oval{position:absolute;left:10%;right:10%;top:22%;bottom:22%;border-radius:50%;
+  background:#fff;transform:rotate(-24deg)}
+.card.dark-frame .oval{background:#101018}
+.card .center-sym{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:calc(var(--card-w)*.52);line-height:1}
+.card .center-sym.small{font-size:calc(var(--card-w)*.42)}
+.card .corner{position:absolute;top:5%;left:9%;font-weight:900;font-size:calc(var(--card-w)*.24);line-height:1;z-index:2}
+.card .corner.br{top:auto;left:auto;bottom:5%;right:9%;transform:rotate(180deg)}
+.card .shape{position:absolute;top:5%;right:10%;font-size:calc(var(--card-w)*.19);z-index:2;line-height:1}
+.card.dim::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(11,29,58,.5)}
+.card.highlighted{box-shadow:0 0 0 3.4px var(--gold),0 6px 14px rgba(0,0,0,.5)}
+.card-back{position:relative;width:var(--card-w);aspect-ratio:1/1.45;border-radius:calc(var(--card-w)*.14);
+  background:#fff;box-shadow:0 4px 10px rgba(0,0,0,.45);flex:none}
+.card-back.dark-frame{background:#101018;box-shadow:0 0 0 1.6px #8E6BC8,0 4px 10px rgba(0,0,0,.55)}
+.card-back .inner{position:absolute;inset:7%;border-radius:calc(var(--card-w)*.11);
+  background:linear-gradient(135deg,#176B8A,#0E5B43);display:flex;align-items:center;justify-content:center}
+.card-back.dark-frame .inner{background:linear-gradient(135deg,#2A0A3E,#0A1E2E)}
+.card-back .back-oval{position:absolute;left:14%;right:14%;top:26%;bottom:26%;border-radius:50%;
+  border:3px solid var(--gold);transform:rotate(-24deg)}
+.card-back.dark-frame .back-oval{border-color:#FF7AC0}
+.card-back .back-word{position:relative;font-weight:900;letter-spacing:1px;color:var(--gold);font-size:calc(var(--card-w)*.26)}
+.card-back.dark-frame .back-word{color:#FF7AC0}
+.mini{position:relative;width:34px;aspect-ratio:1/1.45;border-radius:5px;background:#fff;flex:none;
+  box-shadow:0 2px 5px rgba(0,0,0,.45);overflow:hidden}
+.mini.dark-frame{background:#101018;box-shadow:0 0 0 1.2px #8E6BC8,0 2px 5px rgba(0,0,0,.55)}
+.mini .inner{position:absolute;inset:8%;border-radius:4px}
+.mini .mini-sym{position:absolute;left:4px;top:5px;font-weight:900;font-size:13.5px;line-height:1;z-index:2}
+.mini .mini-sym.two{font-size:11px}
+.mini .mini-shape{position:absolute;left:5px;top:24px;font-size:9.5px;line-height:1;z-index:2}
+body.many-bots .mini{width:27px}
+body.many-bots .mini .mini-sym{font-size:11.5px;left:3px}
+body.many-bots .mini .mini-shape{top:20px;font-size:8.5px;left:4px}
+@keyframes flipIn{0%{transform:rotateY(90deg) scale(.94)}100%{transform:rotateY(0) scale(1)}}
+.flipping .hand .card,.flipping .opp-fan .mini,.flipping .table .card,.flipping .table .card-back{animation:flipIn .55s ease}
+.fly-card{position:fixed;z-index:60;pointer-events:none;margin:0}
+
+/* ---------- overlays / diálogos ---------- */
+.overlay{position:fixed;inset:0;background:rgba(6,13,31,.68);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.panel{background:var(--panel);border:2px solid var(--gold);border-radius:24px;padding:20px 18px;width:100%;max-width:400px;
+  max-height:calc(100dvh - 40px);display:flex;flex-direction:column;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.panel h2{text-align:center;margin:2px 0 10px;font-size:23px}
+.panel p{color:var(--muted);line-height:1.5;font-size:15px;margin:0 0 14px}
+.panel .stack{display:grid;gap:10px;margin-top:6px}
+.color-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:8px 0 14px}
+.color-btn{height:92px;border-radius:16px;font-weight:800;font-size:18px;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.peek-grid{display:grid;gap:8px;overflow-y:auto;padding:6px 2px 10px;justify-items:center;scrollbar-width:thin}
+.peek-grid .card{width:100%;max-width:92px;--card-w:min(92px,19vw)}
+.reveal-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;overflow-y:auto;padding:6px 2px 10px;justify-items:center;scrollbar-width:thin}
+.reveal-grid .card{width:100%;--card-w:52px}
+.drawn-card-wrap{display:flex;justify-content:center;margin:6px 0 14px;--card-w:104px}
+
+/* ---------- fim de ronda ---------- */
+.end-title{text-align:center;font-size:clamp(25px,7vw,32px);margin:34px 0 6px;line-height:1.25}
+.end-points{text-align:center;color:var(--gold);font-weight:700;font-size:16px;margin:0 0 22px}
+.score-panel{background:rgba(20,33,61,.85);border:1.6px solid var(--line);border-radius:20px;padding:12px 18px}
+.score-row{display:flex;align-items:center;gap:14px;padding:10px 0}
+.score-row .avatar{width:34px;height:34px;font-size:15px}
+.score-row .who{flex:1;font-weight:700;font-size:17px}
+.score-row .pts{color:var(--gold);font-weight:900;font-size:19px}
+.end-actions{display:grid;gap:10px;margin-top:24px}
+@media (max-width:420px){:root{--card-w:74px}.avatar{width:40px;height:40px}}
+@media (min-width:900px){:root{--card-w:92px}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="app" aria-live="off"></div>
+<div id="overlay-root"></div>
+<div id="banner-root"></div>
+<noscript><p style="text-align:center;padding:30px">O Um! Vira precisa de JavaScript ativo para jogar.</p></noscript>
+<script>
+"use strict";
+/* =====================================================================
+   Um! Vira — versão web em ficheiro único.
+   Motor de regras portado fielmente do Java (Card.java / GameEngine.java /
+   LayoutMath.java / MainActivity.java, v1.2): baralho físico de 112 cartas
+   de dupla face, Lado Claro / Lado Escuro, sem empilhar penalidades.
+   Visibilidade fiel ao jogo físico: cada jogador vê o lado ativo da própria
+   mão e o lado INATIVO das mãos dos adversários. Bots e sugestões só recebem
+   essa informação pública (publicView).
+   ===================================================================== */
+
+// ---------------------------------------------------------------- modelo
+const SIDE = { LIGHT: "LIGHT", DARK: "DARK" };
+const SIDE_LABEL = { LIGHT: "Lado Claro", DARK: "Lado Escuro" };
+function otherSide(side) { return side === SIDE.LIGHT ? SIDE.DARK : SIDE.LIGHT; }
+
+const COLORS = {
+  RED:    { label: "Vermelho", side: SIDE.LIGHT, hex: "#D62839", shape: "●", lightText: false },
+  YELLOW: { label: "Amarelo",  side: SIDE.LIGHT, hex: "#F5B000", shape: "▲", lightText: true },
+  GREEN:  { label: "Verde",    side: SIDE.LIGHT, hex: "#20A054", shape: "■", lightText: false },
+  BLUE:   { label: "Azul",     side: SIDE.LIGHT, hex: "#1E6EC8", shape: "◆", lightText: false },
+  PINK:   { label: "Rosa",     side: SIDE.DARK,  hex: "#EC407A", shape: "♥", lightText: true },
+  TEAL:   { label: "Turquesa", side: SIDE.DARK,  hex: "#00A8A8", shape: "★", lightText: false },
+  ORANGE: { label: "Laranja",  side: SIDE.DARK,  hex: "#F57C00", shape: "✚", lightText: true },
+  PURPLE: { label: "Roxo",     side: SIDE.DARK,  hex: "#7B1FA2", shape: "☾", lightText: false }
+};
+const COLOR_ORDER = ["RED","YELLOW","GREEN","BLUE","PINK","TEAL","ORANGE","PURPLE"];
+const KIND = {
+  NUMBER: "NUMBER", DRAW_ONE: "DRAW_ONE", REVERSE: "REVERSE", SKIP: "SKIP", FLIP: "FLIP",
+  WILD: "WILD", WILD_DRAW_TWO: "WILD_DRAW_TWO",
+  DRAW_FIVE: "DRAW_FIVE", SKIP_ALL: "SKIP_ALL", WILD_DRAW_COLOR: "WILD_DRAW_COLOR"
+};
+const DIFF_EASY = 0, DIFF_NORMAL = 1, DIFF_HARD = 2;
+
+function makeFace(side, color, kind, value) {
+  return { side: side, color: color || null, kind: kind, value: (value == null ? -1 : value) };
+}
+function isWildFace(face) {
+  return face.kind === KIND.WILD || face.kind === KIND.WILD_DRAW_TWO || face.kind === KIND.WILD_DRAW_COLOR;
+}
+function isRestrictedWildFace(face) {
+  return face.kind === KIND.WILD_DRAW_TWO || face.kind === KIND.WILD_DRAW_COLOR;
+}
+function facePoints(face) {
+  switch (face.kind) {
+    case KIND.NUMBER: return face.value;
+    case KIND.DRAW_ONE: return 10;
+    case KIND.DRAW_FIVE: case KIND.REVERSE: case KIND.SKIP: case KIND.FLIP: return 20;
+    case KIND.SKIP_ALL: return 30;
+    case KIND.WILD: return 40;
+    case KIND.WILD_DRAW_TWO: return 50;
+    case KIND.WILD_DRAW_COLOR: return 60;
+    default: return 0;
+  }
+}
+function faceSymbol(face) {
+  switch (face.kind) {
+    case KIND.NUMBER: return String(face.value);
+    case KIND.SKIP: return "⊘";
+    case KIND.SKIP_ALL: return "⊘⊘";
+    case KIND.REVERSE: return "⇄";
+    case KIND.FLIP: return "⟳";
+    case KIND.DRAW_ONE: return "+1";
+    case KIND.DRAW_FIVE: return "+5";
+    case KIND.WILD: return "✦";
+    case KIND.WILD_DRAW_TWO: return "+2";
+    case KIND.WILD_DRAW_COLOR: return "◎";
+    default: return "?";
+  }
+}
+function faceName(face) {
+  const c = face.color ? COLORS[face.color].label : "";
+  switch (face.kind) {
+    case KIND.NUMBER: return face.value + " " + c;
+    case KIND.SKIP: return "Saltar " + c;
+    case KIND.SKIP_ALL: return "Saltar Todos " + c;
+    case KIND.REVERSE: return "Inverter " + c;
+    case KIND.FLIP: return "Vira " + c;
+    case KIND.DRAW_ONE: return "+1 " + c;
+    case KIND.DRAW_FIVE: return "+5 " + c;
+    case KIND.WILD: return "Muda de Cor";
+    case KIND.WILD_DRAW_TWO: return "Muda de Cor +2";
+    case KIND.WILD_DRAW_COLOR: return "Muda de Cor e Compra";
+    default: return "?";
+  }
+}
+let nextCardId = 1;
+function makeCard(light, dark) {
+  return { id: nextCardId++, light: light, dark: dark,
+           face: function (side) { return side === SIDE.LIGHT ? this.light : this.dark; } };
+}
+function colorsOf(side) {
+  return side === SIDE.LIGHT ? ["RED","YELLOW","GREEN","BLUE"] : ["PINK","TEAL","ORANGE","PURPLE"];
+}
+
+// ---------------------------------------------------------------- baralho
+function lightFaces() {
+  const faces = [];
+  for (const c of colorsOf(SIDE.LIGHT)) {
+    for (let v = 1; v <= 9; v++) {
+      faces.push(makeFace(SIDE.LIGHT, c, KIND.NUMBER, v));
+      faces.push(makeFace(SIDE.LIGHT, c, KIND.NUMBER, v));
+    }
+    for (let i = 0; i < 2; i++) {
+      faces.push(makeFace(SIDE.LIGHT, c, KIND.DRAW_ONE));
+      faces.push(makeFace(SIDE.LIGHT, c, KIND.REVERSE));
+      faces.push(makeFace(SIDE.LIGHT, c, KIND.SKIP));
+      faces.push(makeFace(SIDE.LIGHT, c, KIND.FLIP));
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    faces.push(makeFace(SIDE.LIGHT, null, KIND.WILD));
+    faces.push(makeFace(SIDE.LIGHT, null, KIND.WILD_DRAW_TWO));
+  }
+  return faces;
+}
+function darkFaces() {
+  const faces = [];
+  for (const c of colorsOf(SIDE.DARK)) {
+    for (let v = 1; v <= 9; v++) {
+      faces.push(makeFace(SIDE.DARK, c, KIND.NUMBER, v));
+      faces.push(makeFace(SIDE.DARK, c, KIND.NUMBER, v));
+    }
+    for (let i = 0; i < 2; i++) {
+      faces.push(makeFace(SIDE.DARK, c, KIND.DRAW_FIVE));
+      faces.push(makeFace(SIDE.DARK, c, KIND.REVERSE));
+      faces.push(makeFace(SIDE.DARK, c, KIND.SKIP_ALL));
+      faces.push(makeFace(SIDE.DARK, c, KIND.FLIP));
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    faces.push(makeFace(SIDE.DARK, null, KIND.WILD));
+    faces.push(makeFace(SIDE.DARK, null, KIND.WILD_DRAW_COLOR));
+  }
+  return faces;
+}
+/* Réplica exata de java.util.Random + Collections.shuffle, para o
+   emparelhamento claro/escuro ser o mesmo do Android (seed fixa). */
+function javaRandom(seed) {
+  const MASK = (1n << 48n) - 1n;
+  let s = (BigInt(seed) ^ 0x5DEECE66Dn) & MASK;
+  function next(bits) {
+    s = (s * 25214903917n + 11n) & MASK;
+    return Number(s >> BigInt(48 - bits));
+  }
+  function nextInt(bound) {
+    if ((bound & -bound) === bound) return Math.floor(bound * next(31) / 2147483648);
+    let bits, val;
+    do {
+      bits = next(31);
+      val = bits % bound;
+    } while (((bits - val + (bound - 1)) | 0) < 0); // overflow de 32 bits, como em Java
+    return val;
+  }
+  return { nextInt: nextInt };
+}
+function javaShuffle(list, rnd) {
+  for (let i = list.length; i > 1; i--) {
+    const j = rnd.nextInt(i);
+    const t = list[i - 1]; list[i - 1] = list[j]; list[j] = t;
+  }
+  return list;
+}
+/**
+ * Baralho de 112 cartas físicas de dupla face, contagens exatas dos dois
+ * lados. O emparelhamento exato claro/escuro do baralho físico não é
+ * publicado nas regras consultadas; as faces escuras são emparelhadas às
+ * claras com seed fixa, de forma determinística e equilibrada (igual ao
+ * Android).
+ */
+function buildDeck() {
+  const light = lightFaces();
+  const dark = darkFaces();
+  javaShuffle(dark, javaRandom(20261213));
+  const deck = [];
+  for (let i = 0; i < 112; i++) deck.push(makeCard(light[i], dark[i]));
+  return deck;
+}
+function shuffle(cards, random) {
+  const rnd = random || Math.random;
+  for (let i = cards.length; i > 1; i--) {
+    const j = Math.floor(rnd() * i);
+    const t = cards[i - 1]; cards[i - 1] = cards[j]; cards[j] = t;
+  }
+  return cards;
+}
+/** Monte esgotado: baralha os descartes exceto o topo; o lado ativo mantém-se. */
+function reshuffleDiscards(drawPile, discardPile, random) {
+  if (discardPile.length <= 1) return 0;
+  const top = discardPile.pop();
+  const recycled = discardPile.slice();
+  discardPile.length = 0;
+  discardPile.push(top);
+  shuffle(recycled, random);
+  for (const c of recycled) drawPile.push(c);
+  return recycled.length;
+}
+/**
+ * Viragem: inverte a ordem do descarte (a Vira jogada fica no fundo e o novo
+ * topo é a carta que estava no fundo, agora com a outra face) e da compra.
+ * As mãos passam a jogar a outra face — basta trocar o lado ativo.
+ */
+function flipPiles(drawPile, discardPile) {
+  drawPile.reverse();
+  discardPile.reverse();
+}
+
+// ---------------------------------------------------------------- regras base
+/**
+ * Jogável se combinar por cor, número ou símbolo com o topo. A Vira é
+ * especial: só por cor correspondente ou sobre outra Vira. Muda de Cor
+ * joga-se sempre.
+ */
+function isPlayableFace(face, top, currentColor) {
+  if (isWildFace(face)) return true;
+  if (face.color === currentColor) return true;
+  if (!top) return true;
+  if (face.kind === KIND.FLIP) return top.kind === KIND.FLIP;
+  if (face.kind === KIND.NUMBER && top.kind === KIND.NUMBER) return face.value === top.value;
+  return face.kind === top.kind && face.kind !== KIND.NUMBER;
+}
+function isPlayable(card, side, top, currentColor) {
+  return isPlayableFace(card.face(side), top, currentColor);
+}
+function playableCards(hand, side, top, currentColor) {
+  return hand.filter(function (c) { return isPlayable(c, side, top, currentColor); });
+}
+function hasColor(hand, side, color) {
+  return hand.some(function (c) { return c.face(side).color === color; });
+}
+/** Muda de Cor +2 / e Compra só legais sem carta da cor em jogo no lado ativo. */
+function isLegalRestrictedWild(hand, card, side, currentColor) {
+  for (const c of hand) {
+    if (c.id !== card.id && c.face(side).color === currentColor) return false;
+  }
+  return true;
+}
+function handPoints(hand, side) {
+  return hand.reduce(function (t, c) { return t + facePoints(c.face(side)); }, 0);
+}
+function nextIndex(current, direction, steps, players) {
+  let idx = (current + direction * steps) % players;
+  if (idx < 0) idx += players;
+  return idx;
+}
+/** Quem joga a seguir e penalidades fixas de uma face. */
+function effectOf(face, current, direction, players) {
+  const e = { nextPlayer: 0, newDirection: direction, victim: -1, victimDraw: 0, victimSkips: false };
+  switch (face.kind) {
+    case KIND.SKIP:
+      e.nextPlayer = nextIndex(current, direction, 2, players);
+      break;
+    case KIND.SKIP_ALL:
+      e.nextPlayer = current; // todos os outros perdem a vez: joga outra vez
+      break;
+    case KIND.REVERSE:
+      if (players === 2) {
+        e.nextPlayer = current; // a dois, Inverter = Saltar
+      } else {
+        e.newDirection = -direction;
+        e.nextPlayer = nextIndex(current, e.newDirection, 1, players);
+      }
+      break;
+    case KIND.DRAW_ONE:
+    case KIND.DRAW_FIVE:
+      e.victim = nextIndex(current, direction, 1, players);
+      e.victimDraw = face.kind === KIND.DRAW_ONE ? 1 : 5;
+      e.victimSkips = true;
+      e.nextPlayer = nextIndex(current, direction, 2, players);
+      break;
+    default:
+      e.nextPlayer = nextIndex(current, direction, 1, players);
+      break;
+  }
+  return e;
+}
+function dominantColor(hand, side) {
+  let best = colorsOf(side)[0], bestCount = -1;
+  for (const c of colorsOf(side)) {
+    let n = 0;
+    for (const card of hand) if (card.face(side).color === c) n++;
+    if (n > bestCount) { bestCount = n; best = c; }
+  }
+  return best;
+}
+function colorOrder(c) { return c === null ? 8 : COLOR_ORDER.indexOf(c); }
+function kindOrder(k) {
+  switch (k) {
+    case KIND.NUMBER: return 0;
+    case KIND.DRAW_ONE: return 1;
+    case KIND.DRAW_FIVE: return 2;
+    case KIND.SKIP: return 3;
+    case KIND.SKIP_ALL: return 4;
+    case KIND.REVERSE: return 5;
+    case KIND.FLIP: return 6;
+    case KIND.WILD: return 7;
+    case KIND.WILD_DRAW_TWO: return 8;
+    default: return 9;
+  }
+}
+function sortHand(hand, side) {
+  hand.sort(function (a, b) {
+    const fa = a.face(side), fb = b.face(side);
+    const ca = colorOrder(fa.color), cb = colorOrder(fb.color);
+    if (ca !== cb) return ca - cb;
+    const ka = kindOrder(fa.kind), kb = kindOrder(fb.kind);
+    if (ka !== kb) return ka - kb;
+    return fa.value - fb.value;
+  });
+  return hand;
+}
+
+// ------------------------------------------------- informação pública
+/** Faces do lado inativo de uma mão, tal como os adversários as veem. */
+function inactiveFacesOf(hand, activeSide) {
+  return hand.map(function (c) { return c.face(otherSide(activeSide)); });
+}
+/**
+ * Vista pública para `viewer`: uma entrada por cada outro jogador, só com as
+ * faces inativas. O observador fica de fora — não vê o inativo da sua mão.
+ */
+function publicView(hands, names, viewer, activeSide, nextPlayer) {
+  const out = [];
+  for (let i = 0; i < hands.length; i++) {
+    if (i === viewer) continue;
+    const faces = inactiveFacesOf(hands[i], activeSide);
+    out.push({ name: names[i], handSize: faces.length, visibleFaces: faces, nextToPlay: i === nextPlayer });
+  }
+  return out;
+}
+function facePower(face) {
+  switch (face.kind) {
+    case KIND.NUMBER: return face.value * 0.7;
+    case KIND.DRAW_ONE: return 20;
+    case KIND.REVERSE: case KIND.SKIP: return 24;
+    case KIND.FLIP: return 28;
+    case KIND.WILD: return 38;
+    case KIND.WILD_DRAW_TWO: return 48;
+    case KIND.SKIP_ALL: return 54;
+    case KIND.DRAW_FIVE: return 58;
+    case KIND.WILD_DRAW_COLOR: return 64;
+    default: return 0;
+  }
+}
+function inactivePower(faces) {
+  if (!faces || faces.length === 0) return 0;
+  let sum = 0;
+  for (const f of faces) sum += facePower(f);
+  let power = sum / Math.sqrt(faces.length);
+  if (faces.length <= 2) power += 12;
+  else if (faces.length === 3) power += 6;
+  return power;
+}
+function strongestOpponent(opponents) {
+  let best = null, bestPower = -1;
+  if (opponents) {
+    for (const p of opponents) {
+      const power = inactivePower(p.visibleFaces);
+      if (power > bestPower) { bestPower = power; best = p; }
+    }
+  }
+  return best;
+}
+function flipIsDangerous(opponents) {
+  const strongest = strongestOpponent(opponents);
+  if (!strongest) return false;
+  const power = inactivePower(strongest.visibleFaces);
+  return power >= 55 || (strongest.handSize <= 3 && power >= 45);
+}
+function publicInfoFactor(difficulty) {
+  return difficulty === DIFF_EASY ? 0.15 : difficulty === DIFF_NORMAL ? 0.65 : 1.0;
+}
+function flipPublicAdjustment(opponents, difficulty) {
+  const strongest = strongestOpponent(opponents);
+  if (!strongest) return 0;
+  const power = inactivePower(strongest.visibleFaces);
+  let adj = (32 - power) * 1.5;
+  if (adj < -95) adj = -95;
+  if (adj > 35) adj = 35;
+  return adj * publicInfoFactor(difficulty);
+}
+function describeStrongFaces(opponent) {
+  const strong = opponent.visibleFaces.filter(function (f) { return facePower(f) >= 48; });
+  strong.sort(function (a, b) { return facePower(b) - facePower(a); });
+  if (strong.length === 0) return "uma mão forte no outro lado";
+  return strong.slice(0, 2).map(function (f) { return "um " + faceName(f); }).join(" e ");
+}
+
+// ---------------------------------------------------------------- sugestões / IA
+function scoreCard(card, hand, side, top, currentColor, nextHandSize, difficulty, opponents) {
+  const face = card.face(side);
+  let score = facePoints(face);
+  let sameColor = 0;
+  for (const c of hand) if (c.face(side).color === face.color && c.id !== card.id) sameColor++;
+  if (!isWildFace(face)) score += sameColor * 4;
+  const nextIsDangerous = nextHandSize <= 2;
+  const playableCount = playableCards(hand, side, top, currentColor).length;
+  switch (face.kind) {
+    case KIND.SKIP: case KIND.REVERSE:
+      score += nextIsDangerous ? 45 : 14; break;
+    case KIND.SKIP_ALL:
+      score += nextIsDangerous ? 65 : 34; break;
+    case KIND.DRAW_ONE:
+      score += nextIsDangerous ? 40 : 18; break;
+    case KIND.DRAW_FIVE:
+      score += nextIsDangerous ? 75 : 40; break;
+    case KIND.FLIP:
+      if (playableCount <= 1) score += 38;
+      else if (playableCount >= 4) score -= 26;
+      if (nextIsDangerous) score += 42;
+      if (hand.length <= 2) score += 18;
+      if (side === SIDE.DARK) score += 6;
+      score += flipPublicAdjustment(opponents, difficulty);
+      break;
+    case KIND.WILD:
+      score -= difficulty === DIFF_HARD ? 42 : 28;
+      if (hand.length <= 2) score += 30;
+      break;
+    case KIND.WILD_DRAW_TWO: case KIND.WILD_DRAW_COLOR:
+      score -= difficulty === DIFF_HARD ? 55 : 36;
+      if (nextIsDangerous) score += 60;
+      if (hand.length <= 2) score += 35;
+      if (!isLegalRestrictedWild(hand, card, side, currentColor)) score -= 80;
+      break;
+    default: break;
+  }
+  if (hand.length === 1) score += 1000;
+  return score;
+}
+function explain(card, hand, side, top, currentColor, nextHandSize, opponents) {
+  if (hand.length === 1) return "É a tua última carta — joga e vence a ronda!";
+  const face = card.face(side);
+  switch (face.kind) {
+    case KIND.DRAW_ONE:
+      return nextHandSize <= 2
+        ? "O próximo tem poucas cartas: o +1 trava-o e faz-lhe comprar 1."
+        : "O +1 faz o próximo comprar 1 e perder a vez.";
+    case KIND.DRAW_FIVE:
+      return nextHandSize <= 2
+        ? "O próximo está quase a ganhar: o +5 enterra-o com 5 cartas!"
+        : "O +5 é a carta mais pesada do Lado Escuro: o próximo compra 5 e perde a vez.";
+    case KIND.SKIP:
+      return nextHandSize <= 2
+        ? "Salta a vez de quem está quase a ganhar."
+        : "Saltar tira a vez ao próximo e livra-te de 20 pontos.";
+    case KIND.SKIP_ALL:
+      return "Saltar Todos: ninguém joga a não seres tu — jogas outra vez já.";
+    case KIND.REVERSE:
+      return "Inverter muda o sentido e pode afastar o perigo de quem tem poucas cartas.";
+    case KIND.FLIP: {
+      const playableCount = playableCards(hand, side, top, currentColor).length;
+      const strongest = strongestOpponent(opponents);
+      if (strongest && inactivePower(strongest.visibleFaces) < 25) {
+        return "Vira: pelo que se vê do outro lado, os adversários ficam com mãos fracas no "
+          + SIDE_LABEL[otherSide(side)] + ".";
+      }
+      if (nextHandSize <= 2) {
+        return "Vira tudo! O próximo tem poucas cartas — ao virar, a mão dele muda completamente e pode ficar sem jogada.";
+      }
+      if (playableCount <= 1) {
+        return "A tua mão está fraca no " + SIDE_LABEL[side] + ": vira para o "
+          + SIDE_LABEL[otherSide(side)] + " e recomeça com outras cartas.";
+      }
+      return "Virar troca o lado de toda a gente. Guarda a Vira se a tua mão estiver forte neste lado; usa-a para baralhar o jogo.";
+    }
+    case KIND.WILD:
+      return "Muda para " + COLORS[dominantColor(hand, side)].label + ", a cor que mais tens neste lado da mão.";
+    case KIND.WILD_DRAW_TWO: case KIND.WILD_DRAW_COLOR: {
+      const nome = face.kind === KIND.WILD_DRAW_TWO ? "Muda de Cor +2" : "Muda de Cor e Compra";
+      if (!isLegalRestrictedWild(hand, card, side, currentColor)) {
+        return "Cuidado: tens carta da cor em jogo, por isso esta " + nome
+          + " pode ser desafiada. Só a jogues se aceitares o risco.";
+      }
+      return face.kind === KIND.WILD_DRAW_TWO
+        ? "É legal agora e o próximo compra 2. Escolhe " + COLORS[dominantColor(hand, side)].label + "."
+        : "É legal agora: escolhe " + COLORS[dominantColor(hand, side)].label
+          + " e o próximo compra até sair essa cor!";
+    }
+    default:
+      if (facePoints(face) >= 8) {
+        return "Livra-te de uma carta de muitos pontos (" + facePoints(face) + ") enquanto podes jogá-la.";
+      }
+      return "Mantém a cor " + COLORS[face.color].label + ", onde tens mais cartas para seguir.";
+  }
+}
+/** Sugestão para o humano, usando o lado inativo visível dos adversários. */
+function suggest(hand, side, top, currentColor, nextHandSize, opponents) {
+  const playable = playableCards(hand, side, top, currentColor);
+  if (playable.length === 0) {
+    return { card: null, reason: "Não tens carta jogável no " + SIDE_LABEL[side] + ": compra uma carta do monte." };
+  }
+  let best = null, bestScore = -1e9;
+  for (const c of playable) {
+    const sc = scoreCard(c, hand, side, top, currentColor, nextHandSize, DIFF_HARD, opponents);
+    if (sc > bestScore) { bestScore = sc; best = c; }
+  }
+  const flipPlayable = playable.some(function (c) { return c.face(side).kind === KIND.FLIP; });
+  const dangerous = flipPlayable && flipIsDangerous(opponents) && hand.length > 1;
+  if (dangerous) {
+    const strongest = strongestOpponent(opponents);
+    const warning = "Não vires agora: " + strongest.name + " ficaria com "
+      + describeStrongFaces(strongest) + " no " + SIDE_LABEL[otherSide(side)] + ".";
+    if (best.face(side).kind === KIND.FLIP) {
+      let alt = null, altScore = -1e9;
+      for (const c of playable) {
+        if (c.face(side).kind === KIND.FLIP) continue;
+        const sc = scoreCard(c, hand, side, top, currentColor, nextHandSize, DIFF_HARD, opponents);
+        if (sc > altScore) { altScore = sc; alt = c; }
+      }
+      if (!alt) return { card: null, reason: warning + " Compra uma carta e espera por melhor altura." };
+      return { card: alt, reason: warning + " Joga antes " + faceName(alt.face(side)) + "." };
+    }
+    return { card: best, reason: explain(best, hand, side, top, currentColor, nextHandSize, opponents) + " " + warning };
+  }
+  return { card: best, reason: explain(best, hand, side, top, currentColor, nextHandSize, opponents) };
+}
+/** Escolha do bot (null = comprar). Só vê o ativo próprio + inativo alheio. */
+function botChoose(hand, side, top, currentColor, nextHandSize, difficulty, random, opponents) {
+  const rnd = random || Math.random;
+  const playable = playableCards(hand, side, top, currentColor);
+  if (playable.length === 0) return null;
+  if (difficulty === DIFF_EASY && rnd() >= 0.15) {
+    if (rnd() < 0.12 && hand.length > 1) return null;
+    return playable[Math.floor(rnd() * playable.length)];
+  }
+  let best = null, bestScore = -1e9;
+  for (const c of playable) {
+    let sc = scoreCard(c, hand, side, top, currentColor, nextHandSize, difficulty, opponents);
+    sc += rnd() * (difficulty === DIFF_HARD ? 4 : 12);
+    if (isRestrictedWildFace(c.face(side))
+        && !isLegalRestrictedWild(hand, c, side, currentColor)
+        && playable.length > 1) {
+      sc -= 220;
+    }
+    if (sc > bestScore) { bestScore = sc; best = c; }
+  }
+  return best;
+}
+/**
+ * Cor do bot. `knownOpponentFaces`: faces adversárias vistas legitimamente
+ * que pertencem a este lado (as visíveis do outro lado antes de uma viragem).
+ * Faces de outro lado são ignoradas.
+ */
+function botChooseColor(handAfterPlay, side, difficulty, random, knownOpponentFaces) {
+  const rnd = random || Math.random;
+  if (difficulty === DIFF_EASY && rnd() < 0.4) {
+    const cols = colorsOf(side);
+    return cols[Math.floor(rnd() * cols.length)];
+  }
+  const factor = publicInfoFactor(difficulty);
+  let best = colorsOf(side)[0], bestScore = -1e9;
+  for (const candidate of colorsOf(side)) {
+    let own = 0;
+    for (const c of handAfterPlay) if (c.face(side).color === candidate) own++;
+    let score = own * 14;
+    if (knownOpponentFaces) {
+      for (const opponent of knownOpponentFaces) {
+        let matches = 0;
+        for (const f of opponent.visibleFaces) if (f.color === candidate) matches++;
+        score -= matches * (opponent.nextToPlay ? 10 : 4) * factor;
+      }
+    }
+    if (score > bestScore) { bestScore = score; best = candidate; }
+  }
+  return best;
+}
+function botShouldChallenge(difficulty, publicSuspicion, random) {
+  const rnd = random || Math.random;
+  const base = difficulty === DIFF_EASY ? 0.20 : difficulty === DIFF_NORMAL ? 0.45 : 0.65;
+  const p = Math.min(0.95, base + publicSuspicion * 0.35);
+  return rnd() < p;
+}
+function botCatchesUno(difficulty, random) {
+  const rnd = random || Math.random;
+  const p = difficulty === DIFF_EASY ? 0.25 : difficulty === DIFF_NORMAL ? 0.60 : 0.90;
+  return rnd() < p;
+}
+function botForgetsUno(difficulty, random) {
+  const rnd = random || Math.random;
+  const p = difficulty === DIFF_EASY ? 0.35 : difficulty === DIFF_NORMAL ? 0.15 : 0.05;
+  return rnd() < p;
+}
+
+// ------------------------------------------------- geometria (LayoutMath)
+/** Colunas da grelha do diálogo do outro lado: mostra TODAS as cartas. */
+function peekPerRow(count) {
+  const n = Math.max(1, count);
+  return n <= 4 ? n : n <= 12 ? 4 : n <= 20 ? 5 : 6;
+}
+/** Fileiras de mini-cartas conforme o tamanho da mão. */
+function miniRows(bots, handSize) {
+  if (handSize > 18) return 3;
+  if ((bots >= 4 && handSize > 7) || handSize > 10) return 2;
+  return 1;
+}
+
+const UmViraEngine = {
+  SIDE: SIDE, SIDE_LABEL: SIDE_LABEL, otherSide: otherSide, COLORS: COLORS, KIND: KIND,
+  DIFF_EASY: DIFF_EASY, DIFF_NORMAL: DIFF_NORMAL, DIFF_HARD: DIFF_HARD,
+  makeFace: makeFace, makeCard: makeCard, colorsOf: colorsOf,
+  isWildFace: isWildFace, isRestrictedWildFace: isRestrictedWildFace,
+  facePoints: facePoints, faceSymbol: faceSymbol, faceName: faceName,
+  buildDeck: buildDeck, shuffle: shuffle, reshuffleDiscards: reshuffleDiscards,
+  flipPiles: flipPiles, isPlayableFace: isPlayableFace, isPlayable: isPlayable,
+  playableCards: playableCards, hasColor: hasColor,
+  isLegalRestrictedWild: isLegalRestrictedWild, handPoints: handPoints,
+  nextIndex: nextIndex, effectOf: effectOf, dominantColor: dominantColor,
+  sortHand: sortHand, inactiveFacesOf: inactiveFacesOf, publicView: publicView,
+  facePower: facePower, inactivePower: inactivePower,
+  strongestOpponent: strongestOpponent, flipIsDangerous: flipIsDangerous,
+  describeStrongFaces: describeStrongFaces, scoreCard: scoreCard,
+  suggest: suggest, botChoose: botChoose, botChooseColor: botChooseColor,
+  botShouldChallenge: botShouldChallenge, botCatchesUno: botCatchesUno,
+  botForgetsUno: botForgetsUno, peekPerRow: peekPerRow, miniRows: miniRows
+};
+if (typeof module !== "undefined" && module.exports) module.exports = UmViraEngine;
+if (typeof window !== "undefined") window.UmVira = UmViraEngine;
+
+// ===================================================================== UI
+if (typeof document !== "undefined") {
+(function () {
+  const app = document.getElementById("app");
+  const overlayRoot = document.getElementById("overlay-root");
+  const bannerRoot = document.getElementById("banner-root");
+
+  // definições + estatísticas (localStorage)
+  function load(key, fallback) {
+    try {
+      const v = window.localStorage.getItem("um_vira_" + key);
+      return v === null ? fallback : JSON.parse(v);
+    } catch (e) { return fallback; }
+  }
+  function saveAll() {
+    try {
+      const data = { opponents: G.opponents, difficulty: G.difficulty, quickMode: G.quickMode,
+        soundOn: G.soundOn, statMatches: G.statMatches, statWins: G.statWins,
+        statRoundsWon: G.statRoundsWon };
+      for (const k in data) window.localStorage.setItem("um_vira_" + k, JSON.stringify(data[k]));
+    } catch (e) { /* sem armazenamento: joga na mesma */ }
+  }
+
+  const G = {
+    opponents: Math.max(1, Math.min(5, load("opponents", 3))),
+    difficulty: load("difficulty", DIFF_NORMAL),
+    quickMode: load("quickMode", false),
+    soundOn: load("soundOn", true),
+    statMatches: load("statMatches", 0),
+    statWins: load("statWins", 0),
+    statRoundsWon: load("statRoundsWon", 0),
+    screen: "menu",           // menu | rules | game | roundEnd | gameEnd
+    overlay: null,            // color | challenge | drawChoice | pause | reveal | peek
+    players: [], drawPile: [], discardPile: [],
+    side: SIDE.LIGHT, currentColor: "RED", direction: 1, currentPlayer: 0,
+    round: 1, dealer: 0, message: "", generation: 0, botScheduled: false,
+    roundOver: false, pendingWildCard: null, pendingStarterColor: false,
+    pendingFlipColor: false, drawnCard: null, challengeAttacker: -1,
+    challengeColor: null, challengeWasLegal: true, challengeKind: KIND.WILD_DRAW_TWO,
+    revealCards: [], revealTitle: "", revealContinuation: null,
+    suggestedCardId: -1, preCalledUno: false, humanUnoPending: false,
+    unoCatchBot: -1, pendingContinuation: null, suspicionAgainstHuman: 0,
+    peekPlayer: -1, roundWinner: -1, roundPoints: 0, matchCounted: false,
+    flipping: false
+  };
+
+  // ------------------------------------------------------------ som (WebAudio)
+  let audioCtx = null;
+  function beep(freq, ms, type) {
+    if (!G.soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = type || "sine"; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + ms / 1000);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + ms / 1000);
+    } catch (e) { /* sem som */ }
+  }
+  const soundPlay = () => beep(660, 90);
+  const soundDraw = () => beep(440, 70);
+  const soundAction = () => beep(220, 130, "square");
+  const soundWin = () => { beep(784, 180); setTimeout(() => beep(1046, 260), 160); };
+
+  // ------------------------------------------------------------ fluxo / timers
+  function scheduleDelayed(fn, ms) {
+    const gen = G.generation;
+    setTimeout(function () {
+      if (gen !== G.generation) return;
+      if ((G.overlay === "pause" || G.overlay === "peek") && G.screen === "game") {
+        scheduleDelayed(fn, 400);
+        return;
+      }
+      fn();
+    }, ms);
+  }
+  function topCard() { return G.discardPile.length ? G.discardPile[G.discardPile.length - 1] : null; }
+  function topFace() { const t = topCard(); return t ? t.face(G.side) : null; }
+  function buildPublicHands(viewer) {
+    const hands = G.players.map(p => p.hand);
+    const names = G.players.map(p => p.name);
+    const next = nextIndex(viewer, G.direction, 1, G.players.length);
+    return publicView(hands, names, viewer, G.side, next);
+  }
+
+  function startMatch() {
+    G.generation++;
+    G.players = [{ name: "Tu", isBot: false, avatarColor: "#1E6EC8", hand: [], totalScore: 0, saidUno: false }];
+    const names = ["Marta", "Tiago", "Inês", "Rui", "Sofia"];
+    const avatarColors = ["#D62839", "#20A054", "#F5B000", "#7B1FA2", "#EC407A"];
+    for (let i = 0; i < G.opponents; i++) {
+      G.players.push({ name: names[i], isBot: true, avatarColor: avatarColors[i],
+                       hand: [], totalScore: 0, saidUno: false });
+    }
+    G.round = 1;
+    G.matchCounted = false;
+    G.screen = "game";
+    startRound();
+  }
+
+  function startRound() {
+    G.generation++;
+    G.overlay = null; G.roundOver = false; G.botScheduled = false;
+    G.pendingContinuation = null; G.pendingWildCard = null;
+    G.pendingStarterColor = false; G.pendingFlipColor = false;
+    G.drawnCard = null; G.unoCatchBot = -1; G.humanUnoPending = false;
+    G.preCalledUno = false; G.suggestedCardId = -1; G.suspicionAgainstHuman = 0;
+    G.direction = 1; G.side = SIDE.LIGHT;
+    G.dealer = (G.round - 1) % G.players.length;
+
+    G.drawPile = shuffle(buildDeck());
+    G.discardPile = [];
+    for (const p of G.players) {
+      p.hand = []; p.saidUno = false;
+      for (let i = 0; i < 7; i++) p.hand.push(G.drawPile.pop());
+    }
+    sortHand(G.players[0].hand, G.side);
+
+    // Primeira carta: Muda de Cor +2 volta ao baralho e vira-se outra.
+    let starter = G.drawPile.pop();
+    while (starter.light.kind === KIND.WILD_DRAW_TWO) {
+      G.drawPile.unshift(starter);
+      shuffle(G.drawPile);
+      starter = G.drawPile.pop();
+    }
+    G.discardPile.push(starter);
+    G.currentPlayer = nextIndex(G.dealer, G.direction, 1, G.players.length);
+    const face = starter.light;
+    G.message = "Ronda " + G.round + " — Lado Claro. Primeira carta: " + faceName(face) + ".";
+
+    if (face.kind === KIND.FLIP) {
+      // Começa logo no Lado Escuro: vira montes e mãos.
+      flipPiles(G.drawPile, G.discardPile);
+      G.side = SIDE.DARK;
+      sortHand(G.players[0].hand, G.side);
+      const darkTop = starter.dark;
+      G.message = "Ronda " + G.round + " — saiu Vira: começa no Lado Escuro! Topo: " + faceName(darkTop) + ".";
+      showFlipBanner();
+      if (isWildFace(darkTop)) starterColorChoice();
+      else G.currentColor = darkTop.color;
+    } else if (isWildFace(face)) {
+      starterColorChoice();
+    } else {
+      G.currentColor = face.color;
+      if (face.kind === KIND.SKIP) {
+        G.message += " " + G.players[G.currentPlayer].name + " perde a primeira vez.";
+        G.currentPlayer = nextIndex(G.currentPlayer, G.direction, 1, G.players.length);
+      } else if (face.kind === KIND.DRAW_ONE) {
+        drawCards(G.currentPlayer, 1, false);
+        G.message += " " + G.players[G.currentPlayer].name + " compra 1 e perde a vez.";
+        G.currentPlayer = nextIndex(G.currentPlayer, G.direction, 1, G.players.length);
+      } else if (face.kind === KIND.REVERSE) {
+        G.direction = -1;
+        G.currentPlayer = G.dealer;
+        G.message += " Sentido invertido: começa quem distribuiu.";
+      }
+    }
+    G.screen = "game";
+    render();
+    if (!G.overlay) scheduleTurn();
+  }
+
+  function starterColorChoice() {
+    if (G.currentPlayer === 0) {
+      G.currentColor = colorsOf(G.side)[0];
+      G.pendingStarterColor = true;
+      G.overlay = "color";
+      G.message += " Escolhe a cor para começar.";
+    } else {
+      G.currentColor = botChooseColor(G.players[G.currentPlayer].hand, G.side, G.difficulty);
+      G.message += " " + G.players[G.currentPlayer].name + " escolhe " + COLORS[G.currentColor].label + ".";
+    }
+  }
+
+  function scheduleTurn() {
+    if (G.roundOver || G.screen !== "game" || G.overlay) { render(); return; }
+    render();
+    if (G.players[G.currentPlayer].isBot) {
+      if (G.botScheduled) return;
+      G.botScheduled = true;
+      render();
+      scheduleDelayed(function () {
+        G.botScheduled = false;
+        if (G.screen === "game" && !G.roundOver && !G.overlay && G.players[G.currentPlayer].isBot) {
+          botTurn();
+        }
+      }, 950 + Math.random() * 750);
+    } else {
+      const playable = playableCards(G.players[0].hand, G.side, topFace(), G.currentColor);
+      if (playable.length === 0) G.message = "A tua vez — sem carta jogável. Toca em Comprar.";
+      else if (!G.message.startsWith("Sugestão")) G.message = "A tua vez. Joga uma carta destacada ou compra.";
+      render();
+    }
+  }
+
+  function drawCards(playerIdx, n, animate) {
+    const drawn = [];
+    for (let i = 0; i < n; i++) {
+      if (G.drawPile.length === 0) reshuffleDiscards(G.drawPile, G.discardPile);
+      if (G.drawPile.length === 0) break;
+      const c = G.drawPile.pop();
+      G.players[playerIdx].hand.push(c);
+      drawn.push(c);
+    }
+    if (playerIdx === 0) sortHand(G.players[0].hand, G.side);
+    if (G.players[playerIdx].hand.length !== 1) G.players[playerIdx].saidUno = false;
+    if (animate && drawn.length) { flyBack(playerIdx); soundDraw(); }
+    return drawn;
+  }
+
+  function humanPlay(card) {
+    if (G.screen !== "game" || G.overlay || G.currentPlayer !== 0 || G.roundOver) return;
+    if (!isPlayable(card, G.side, topFace(), G.currentColor)) {
+      G.message = card.face(G.side).kind === KIND.FLIP
+        ? "A carta Vira só se joga sobre a cor " + COLORS[G.currentColor].label + " ou sobre outra Vira."
+        : "Essa carta não combina. Precisas de " + COLORS[G.currentColor].label
+          + ", do mesmo número ou do mesmo símbolo.";
+      soundAction();
+      render();
+      return;
+    }
+    if (isWildFace(card.face(G.side))) {
+      G.pendingWildCard = card;
+      G.overlay = "color";
+      render();
+      return;
+    }
+    executePlay(0, card, null);
+  }
+
+  function executePlay(playerIdx, card, chosenColor) {
+    const player = G.players[playerIdx];
+    const face = card.face(G.side);
+    const wasLegal = !isRestrictedWildFace(face)
+      || isLegalRestrictedWild(player.hand, card, G.side, G.currentColor);
+    const fromRect = captureRect(playerIdx, card);
+    player.hand = player.hand.filter(c => c.id !== card.id);
+    G.discardPile.push(card);
+    G.currentColor = isWildFace(face) && chosenColor ? chosenColor : face.color;
+    G.suggestedCardId = -1;
+    if (playerIdx === 0) G.suspicionAgainstHuman = 0;
+    if (face.kind !== KIND.NUMBER) soundAction(); else soundPlay();
+
+    const who = playerIdx === 0 ? "Jogaste" : player.name + " jogou";
+    G.message = who + " " + faceName(face) + ".";
+    if (isWildFace(face)) G.message += " Cor: " + COLORS[G.currentColor].label + ".";
+    render();
+    flyCard(face, fromRect);
+
+    if (player.hand.length === 0) {
+      if (face.kind === KIND.FLIP) {
+        flipPiles(G.drawPile, G.discardPile);
+        G.side = otherSide(G.side);
+        sortHand(G.players[0].hand, G.side);
+        G.message += " ⟳ Vira final: a ronda termina no " + SIDE_LABEL[G.side] + "!";
+        showFlipBanner();
+      }
+      finishRound(playerIdx, face);
+      return;
+    }
+    const continuation = function () { continueAfterPlay(playerIdx, card, face, wasLegal); };
+    if (player.hand.length === 1) handleUnoMoment(playerIdx, continuation);
+    else { player.saidUno = false; scheduleDelayed(continuation, 650); }
+  }
+
+  function handleUnoMoment(playerIdx, continuation) {
+    const player = G.players[playerIdx];
+    if (playerIdx === 0) {
+      if (G.preCalledUno) {
+        player.saidUno = true;
+        G.preCalledUno = false;
+        G.message += " Disseste UM! a tempo. 🎉";
+        render();
+        scheduleDelayed(continuation, 650);
+        return;
+      }
+      G.humanUnoPending = true;
+      G.pendingContinuation = continuation;
+      G.message += " Ficaste com 1 carta — toca em UM! depressa!";
+      render();
+      scheduleDelayed(function () {
+        if (!G.humanUnoPending) return;
+        G.humanUnoPending = false;
+        G.pendingContinuation = null;
+        if (botCatchesUno(G.difficulty)) {
+          drawCards(0, 2, true);
+          G.message = "Esqueceste-te de dizer UM! e apanharam-te: compras 2 cartas. 😅";
+          soundAction();
+        } else {
+          G.message = "Ninguém reparou que não disseste UM!… desta vez escapaste.";
+        }
+        render();
+        scheduleDelayed(continuation, 900);
+      }, 3500);
+    } else {
+      if (botForgetsUno(G.difficulty)) {
+        player.saidUno = false;
+        G.unoCatchBot = playerIdx;
+        G.pendingContinuation = continuation;
+        G.message += " " + player.name + " ficou com 1 carta…";
+        render();
+        scheduleDelayed(function () {
+          if (G.unoCatchBot !== playerIdx) return;
+          G.unoCatchBot = -1;
+          G.pendingContinuation = null;
+          scheduleDelayed(continuation, 250);
+        }, 4000);
+      } else {
+        player.saidUno = true;
+        G.message += " " + player.name + " diz: UM! 🎉";
+        render();
+        scheduleDelayed(continuation, 800);
+      }
+    }
+    render();
+  }
+
+  function continueAfterPlay(playerIdx, card, face, wasLegal) {
+    if (G.roundOver) return;
+    if (face.kind === KIND.FLIP) {
+      const remembered = buildPublicHands(playerIdx);
+      flipPiles(G.drawPile, G.discardPile);
+      G.side = otherSide(G.side);
+      sortHand(G.players[0].hand, G.side);
+      G.suggestedCardId = -1;
+      soundAction();
+      showFlipBanner();
+      const newTop = topFace();
+      G.currentPlayer = nextIndex(playerIdx, G.direction, 1, G.players.length);
+      G.message = "⟳ VIROU tudo! Agora é o " + SIDE_LABEL[G.side] + ". Novo topo: " + faceName(newTop) + ".";
+      if (isWildFace(newTop)) {
+        if (playerIdx === 0) {
+          G.currentColor = colorsOf(G.side)[0];
+          G.pendingFlipColor = true;
+          G.overlay = "color";
+          G.message += " Escolhe a cor do " + SIDE_LABEL[G.side] + ".";
+          render();
+          return;
+        }
+        G.currentColor = botChooseColor(G.players[playerIdx].hand, G.side, G.difficulty, null, remembered);
+        G.message += " " + G.players[playerIdx].name + " escolhe " + COLORS[G.currentColor].label + ".";
+      } else {
+        G.currentColor = newTop.color;
+      }
+      render();
+      scheduleDelayed(scheduleTurn, 1200);
+      return;
+    }
+
+    const effect = effectOf(face, playerIdx, G.direction, G.players.length);
+    G.direction = effect.newDirection;
+
+    if (isRestrictedWildFace(face)) {
+      const victim = nextIndex(playerIdx, G.direction, 1, G.players.length);
+      G.challengeKind = face.kind;
+      if (victim === 0) {
+        G.challengeAttacker = playerIdx;
+        G.challengeColor = G.currentColor;
+        G.challengeWasLegal = wasLegal;
+        G.overlay = "challenge";
+        G.message = G.players[playerIdx].name + " jogou " + faceName(face) + " contra ti. Aceitas ou desafias?";
+        render();
+        return;
+      }
+      const suspicion = playerIdx === 0
+        ? G.suspicionAgainstHuman
+        : Math.min(0.8, G.players[playerIdx].hand.length / 12);
+      if (botShouldChallenge(G.difficulty, suspicion)) {
+        G.message = G.players[victim].name + " desafia a " + faceName(face) + " de "
+          + (playerIdx === 0 ? "ti" : G.players[playerIdx].name) + "!";
+        render();
+        scheduleDelayed(function () { resolveChallenge(playerIdx, victim, wasLegal); }, 1300);
+      } else {
+        acceptPenalty(playerIdx, victim);
+      }
+      return;
+    }
+
+    if (effect.victim >= 0 && effect.victimDraw > 0) {
+      drawCards(effect.victim, effect.victimDraw, true);
+      G.message += " " + (effect.victim === 0 ? "Compras" : G.players[effect.victim].name + " compra")
+        + " " + effect.victimDraw + " e perde a vez.";
+    } else if (face.kind === KIND.SKIP) {
+      const skipped = nextIndex(playerIdx, G.direction, 1, G.players.length);
+      G.message += " " + (skipped === 0 ? "Perdes" : G.players[skipped].name + " perde") + " a vez.";
+    } else if (face.kind === KIND.SKIP_ALL) {
+      G.message += " Todos os outros perdem a vez"
+        + (playerIdx === 0 ? " — jogas outra vez!" : " — " + G.players[playerIdx].name + " joga outra vez!");
+    } else if (face.kind === KIND.REVERSE) {
+      G.message += G.players.length === 2 ? " Joga outra vez." : " Sentido invertido.";
+      if (playerIdx !== 0 && G.players.length === 2) {
+        G.message = G.players[playerIdx].name + " jogou Inverter e joga outra vez.";
+      }
+    }
+    G.currentPlayer = effect.nextPlayer;
+    render();
+    scheduleDelayed(scheduleTurn, 550);
+  }
+
+  function acceptPenalty(attacker, victim) {
+    const after = nextIndex(victim, G.direction, 1, G.players.length);
+    if (G.challengeKind === KIND.WILD_DRAW_TWO) {
+      drawCards(victim, 2, true);
+      G.message = (victim === 0 ? "Aceitaste: compras 2" : G.players[victim].name + " aceita e compra 2")
+        + " cartas e perde a vez.";
+      G.currentPlayer = after;
+      render();
+      scheduleDelayed(scheduleTurn, 1000);
+    } else {
+      G.message = (victim === 0 ? "Aceitaste: compras" : G.players[victim].name + " aceita e compra")
+        + " até sair " + COLORS[G.currentColor].label + "…";
+      render();
+      scheduleDelayed(function () {
+        performDrawUntilColor(victim, G.currentColor, 0, function () {
+          G.currentPlayer = after;
+          scheduleTurn();
+        });
+      }, 900);
+    }
+  }
+
+  function resolveChallenge(attacker, victim, wasLegal) {
+    G.overlay = null;
+    const afterVictim = nextIndex(victim, G.direction, 1, G.players.length);
+    soundAction();
+    if (G.challengeKind === KIND.WILD_DRAW_TWO) {
+      if (wasLegal) {
+        drawCards(victim, 4, true);
+        G.message = "Desafio falhado: era legal. "
+          + (victim === 0 ? "Compras 4" : G.players[victim].name + " compra 4")
+          + " cartas e perde a vez.";
+        G.currentPlayer = afterVictim;
+      } else {
+        drawCards(attacker, 2, true);
+        G.message = "Desafio ganho: era ilegal! "
+          + (attacker === 0 ? "Compras 2" : G.players[attacker].name + " compra 2")
+          + " cartas em vez do desafiante.";
+        G.currentPlayer = victim;
+      }
+      render();
+      scheduleDelayed(scheduleTurn, 1300);
+    } else {
+      if (wasLegal) {
+        G.message = "Desafio falhado: era legal. "
+          + (victim === 0 ? "Compras" : G.players[victim].name + " compra")
+          + " até sair " + COLORS[G.currentColor].label + ", mais 2 extra, e perde a vez.";
+        render();
+        scheduleDelayed(function () {
+          performDrawUntilColor(victim, G.currentColor, 2, function () {
+            G.currentPlayer = afterVictim;
+            scheduleTurn();
+          });
+        }, 1100);
+      } else {
+        G.message = "Desafio ganho: era ilegal! "
+          + (attacker === 0 ? "Compras" : G.players[attacker].name + " compra")
+          + " até sair " + COLORS[G.currentColor].label + " em vez do desafiante.";
+        render();
+        scheduleDelayed(function () {
+          performDrawUntilColor(attacker, G.currentColor, 0, function () {
+            G.currentPlayer = victim;
+            scheduleTurn();
+          });
+        }, 1100);
+      }
+    }
+  }
+
+  /** Compra até sair a cor no lado ativo; as cartas reveladas são públicas. */
+  function performDrawUntilColor(playerIdx, color, extra, continuation) {
+    G.revealCards = [];
+    for (let guard = 0; guard < 220; guard++) {
+      const drawn = drawCards(playerIdx, 1, false);
+      if (!drawn.length) break;
+      G.revealCards.push(drawn[0]);
+      if (drawn[0].face(G.side).color === color) break;
+    }
+    if (extra > 0) drawCards(playerIdx, extra, true);
+    G.revealTitle = (playerIdx === 0 ? "Compraste " : G.players[playerIdx].name + " comprou ")
+      + G.revealCards.length + (G.revealCards.length === 1 ? " carta" : " cartas")
+      + " até sair " + COLORS[color].label
+      + (extra > 0 ? ", mais " + extra + " extra" : "") + ".";
+    G.revealContinuation = continuation;
+    G.overlay = "reveal";
+    soundDraw();
+    render();
+    if (G.revealCards.length === 0) {
+      G.overlay = null;
+      G.revealContinuation = null;
+      if (continuation) continuation();
+    }
+  }
+  function drawUntilColorSilent(playerIdx, color) {
+    for (let guard = 0; guard < 220; guard++) {
+      const drawn = drawCards(playerIdx, 1, false);
+      if (!drawn.length) break;
+      if (drawn[0].face(G.side).color === color) break;
+    }
+  }
+
+  function humanDraw() {
+    if (G.screen !== "game" || G.overlay || G.currentPlayer !== 0 || G.roundOver) return;
+    G.preCalledUno = false;
+    const drawn = drawCards(0, 1, true);
+    if (!drawn.length) {
+      G.message = "Não há cartas para comprar. Passas a vez.";
+      G.currentPlayer = nextIndex(0, G.direction, 1, G.players.length);
+      render();
+      scheduleDelayed(scheduleTurn, 800);
+      return;
+    }
+    G.drawnCard = drawn[0];
+    if (isPlayable(G.drawnCard, G.side, topFace(), G.currentColor)) {
+      G.overlay = "drawChoice";
+      G.message = "Compraste " + faceName(G.drawnCard.face(G.side)) + ", que podes jogar já.";
+    } else {
+      G.message = "Compraste " + faceName(G.drawnCard.face(G.side)) + ", que não serve. Passas a vez.";
+      G.suspicionAgainstHuman = Math.min(1, G.suspicionAgainstHuman + 0.45);
+      G.drawnCard = null;
+      G.currentPlayer = nextIndex(0, G.direction, 1, G.players.length);
+      scheduleDelayed(scheduleTurn, 1000);
+    }
+    render();
+  }
+
+  function botTurn() {
+    if (G.roundOver || G.screen !== "game") return;
+    const idx = G.currentPlayer;
+    const bot = G.players[idx];
+    const nextIdx = nextIndex(idx, G.direction, 1, G.players.length);
+    const choice = botChoose(bot.hand, G.side, topFace(), G.currentColor,
+      G.players[nextIdx].hand.length, G.difficulty, null, buildPublicHands(idx));
+    if (!choice) {
+      const drawn = drawCards(idx, 1, true);
+      if (!drawn.length) {
+        G.message = bot.name + " não tem carta nem monte para comprar: passa.";
+        G.currentPlayer = nextIdx;
+        render();
+        scheduleDelayed(scheduleTurn, 800);
+        return;
+      }
+      const d = drawn[0];
+      const playProb = G.difficulty === DIFF_EASY ? 0.6 : 0.88;
+      if (isPlayable(d, G.side, topFace(), G.currentColor) && Math.random() < playProb) {
+        G.message = bot.name + " comprou e joga a carta comprada.";
+        render();
+        scheduleDelayed(function () {
+          if (G.currentPlayer === idx && !G.roundOver) playBotCard(idx, d);
+        }, 750);
+      } else {
+        G.message = bot.name + " comprou uma carta e passa a vez.";
+        G.currentPlayer = nextIdx;
+        render();
+        scheduleDelayed(scheduleTurn, 850);
+      }
+      return;
+    }
+    playBotCard(idx, choice);
+  }
+  function playBotCard(idx, card) {
+    let chosen = null;
+    if (isWildFace(card.face(G.side))) {
+      const rest = G.players[idx].hand.filter(c => c.id !== card.id);
+      chosen = botChooseColor(rest, G.side, G.difficulty, null, buildPublicHands(idx));
+    }
+    executePlay(idx, card, chosen);
+  }
+
+  function championIndex() {
+    let best = 0;
+    for (let i = 1; i < G.players.length; i++) {
+      if (G.players[i].totalScore > G.players[best].totalScore) best = i;
+    }
+    return best;
+  }
+  function finishRound(winner, lastFace) {
+    G.roundOver = true;
+    const victim = nextIndex(winner, G.direction, 1, G.players.length);
+    if (lastFace.kind === KIND.DRAW_ONE) drawCards(victim, 1, true);
+    else if (lastFace.kind === KIND.DRAW_FIVE) drawCards(victim, 5, true);
+    else if (lastFace.kind === KIND.WILD_DRAW_TWO) drawCards(victim, 2, true);
+    else if (lastFace.kind === KIND.WILD_DRAW_COLOR) drawUntilColorSilent(victim, G.currentColor);
+    let points = 0;
+    for (let i = 0; i < G.players.length; i++) {
+      if (i !== winner) points += handPoints(G.players[i].hand, G.side);
+    }
+    G.roundWinner = winner;
+    G.roundPoints = points;
+    G.players[winner].totalScore += points;
+    if (winner === 0) G.statRoundsWon++;
+    const matchEnds = G.quickMode || G.players[winner].totalScore >= 500;
+    if (matchEnds && !G.matchCounted) {
+      G.matchCounted = true;
+      G.statMatches++;
+      if (championIndex() === 0) G.statWins++;
+    }
+    saveAll();
+    G.message = (winner === 0 ? "Venceste a ronda" : G.players[winner].name + " venceu a ronda")
+      + " no " + SIDE_LABEL[G.side] + " e soma " + points + " pontos!";
+    if (winner === 0) soundWin(); else soundAction();
+    render();
+    scheduleDelayed(function () {
+      G.screen = matchEnds ? "gameEnd" : "roundEnd";
+      render();
+    }, 1400);
+  }
+
+  function doSuggestion() {
+    if (G.screen !== "game" || G.currentPlayer !== 0 || G.overlay) return;
+    const nextIdx = nextIndex(0, G.direction, 1, G.players.length);
+    const s = suggest(G.players[0].hand, G.side, topFace(), G.currentColor,
+      G.players[nextIdx].hand.length, buildPublicHands(0));
+    G.suggestedCardId = s.card ? s.card.id : -1;
+    G.message = "Sugestão: " + s.reason;
+    beep(880, 80);
+    render();
+  }
+
+  // ------------------------------------------------------------ desenho de cartas
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function wildGradient(side) {
+    const cols = colorsOf(side).map(c => COLORS[c].hex);
+    return "conic-gradient(from 45deg," + cols[0] + " 0 25%," + cols[1] + " 25% 50%,"
+      + cols[2] + " 50% 75%," + cols[3] + " 75% 100%)";
+  }
+  function cardHTML(face, opts) {
+    opts = opts || {};
+    const dark = face.side === SIDE.DARK;
+    const wild = isWildFace(face);
+    const innerBg = wild ? wildGradient(face.side) : COLORS[face.color].hex;
+    const symColor = wild ? (dark ? "#FFFFFF" : "#14213D") : COLORS[face.color].hex;
+    const cornerColor = wild ? "#FFFFFF" : (COLORS[face.color].lightText ? "#14213D" : "#FFFFFF");
+    const sym = faceSymbol(face);
+    const cls = "card" + (dark ? " dark-frame" : "") + (opts.dim ? " dim" : "")
+      + (opts.highlighted ? " highlighted" : "");
+    return '<div class="' + cls + '" role="img" aria-label="' + esc(faceName(face)) + '">'
+      + '<div class="inner" style="background:' + innerBg + '"></div>'
+      + '<div class="oval"></div>'
+      + '<div class="center-sym' + (sym.length > 1 ? " small" : "") + '" style="color:' + symColor + '">' + esc(sym) + "</div>"
+      + '<div class="corner" style="color:' + cornerColor + '">' + esc(sym) + "</div>"
+      + '<div class="corner br" style="color:' + cornerColor + '">' + esc(sym) + "</div>"
+      + (wild ? "" : '<div class="shape" style="color:' + cornerColor + '">' + COLORS[face.color].shape + "</div>")
+      + "</div>";
+  }
+  function cardBackHTML() {
+    const dark = G.side === SIDE.DARK && G.screen === "game";
+    return '<div class="card-back' + (dark ? " dark-frame" : "") + '" role="img" aria-label="Monte de compra">'
+      + '<div class="inner"><div class="back-oval"></div><div class="back-word">VIRA</div></div></div>';
+  }
+  /** Mini-carta do lado inativo: moldura do lado dela, símbolo legível à esquerda. */
+  function miniHTML(face) {
+    const dark = face.side === SIDE.DARK;
+    const wild = isWildFace(face);
+    const innerBg = wild ? wildGradient(face.side) : COLORS[face.color].hex;
+    const symColor = wild ? "#FFFFFF" : (COLORS[face.color].lightText ? "#14213D" : "#FFFFFF");
+    const sym = faceSymbol(face);
+    return '<div class="mini' + (dark ? " dark-frame" : "") + '" title="' + esc(faceName(face)) + '">'
+      + '<div class="inner" style="background:' + innerBg + '"></div>'
+      + '<div class="mini-sym' + (sym.length > 1 ? " two" : "") + '" style="color:' + symColor + '">' + esc(sym) + "</div>"
+      + (wild ? "" : '<div class="mini-shape" style="color:' + symColor + '">' + COLORS[face.color].shape + "</div>")
+      + "</div>";
+  }
+
+  // ------------------------------------------------------------ animações
+  function captureRect(playerIdx, card) {
+    let el = null;
+    if (playerIdx === 0 && card) el = app.querySelector('[data-card-id="' + card.id + '"] .card');
+    if (!el && playerIdx > 0) el = app.querySelector('[data-opp="' + playerIdx + '"] .avatar');
+    if (!el && playerIdx === 0) el = app.querySelector(".hand");
+    return el ? el.getBoundingClientRect() : null;
+  }
+  function flyCard(face, fromRect) {
+    try {
+      const target = app.querySelector(".discard-pile .card");
+      if (!fromRect || !target || !target.animate) return;
+      const to = target.getBoundingClientRect();
+      const ghost = document.createElement("div");
+      ghost.className = "fly-card";
+      ghost.innerHTML = cardHTML(face);
+      ghost.style.left = fromRect.left + "px";
+      ghost.style.top = fromRect.top + "px";
+      document.body.appendChild(ghost);
+      const dx = (to.left + to.width / 2) - (fromRect.left + fromRect.width / 2);
+      const dy = (to.top + to.height / 2) - (fromRect.top + fromRect.height / 2);
+      const anim = ghost.animate([
+        { transform: "translate(0,0) rotate(0deg)" },
+        { transform: "translate(" + dx * 0.55 + "px," + (dy * 0.55 - 26) + "px) rotate(4deg)", offset: 0.55 },
+        { transform: "translate(" + dx + "px," + dy + "px) rotate(-4deg)" }
+      ], { duration: 380, easing: "cubic-bezier(.2,.7,.3,1)" });
+      anim.onfinish = function () { ghost.remove(); };
+      setTimeout(function () { if (ghost.parentNode) ghost.remove(); }, 600);
+    } catch (e) { /* animação é opcional */ }
+  }
+  function flyBack(playerIdx) {
+    // A compra anima-se depois do render seguinte; aqui só o som (drawCards).
+    void playerIdx;
+  }
+  function showFlipBanner() {
+    G.flipping = true;
+    bannerRoot.innerHTML = '<div class="flip-banner' + (G.side === SIDE.DARK ? " dark" : "")
+      + '">⟳ ' + SIDE_LABEL[G.side].toUpperCase() + "!</div>";
+    setTimeout(function () { bannerRoot.innerHTML = ""; G.flipping = false; render(); }, 1180);
+  }
+
+  // ------------------------------------------------------------ ecrãs
+  function segmented(label, options, selected, prefix) {
+    let html = '<div class="seg-label">' + esc(label) + '</div><div class="seg" role="group" aria-label="' + esc(label) + '">';
+    options.forEach(function (opt, i) {
+      html += '<button class="btn' + (i === selected ? " selected" : "") + '" data-action="'
+        + prefix + i + '" aria-pressed="' + (i === selected) + '">' + esc(opt) + "</button>";
+    });
+    return html + "</div>";
+  }
+  function renderMenu() {
+    const logo = [
+      makeFace(SIDE.LIGHT, "RED", KIND.NUMBER, 7),
+      makeFace(SIDE.LIGHT, "YELLOW", KIND.FLIP),
+      makeFace(SIDE.DARK, "ORANGE", KIND.DRAW_FIVE),
+      makeFace(SIDE.DARK, "PURPLE", KIND.SKIP_ALL)
+    ];
+    app.innerHTML =
+      '<div class="logo-fan" aria-hidden="true">' + logo.map(f => cardHTML(f)).join("") + "</div>"
+      + '<h1 class="title">UM! VIRA</h1>'
+      + '<p class="subtitle">Dois lados, um só baralho — vira tudo!</p>'
+      + segmented("Adversários", ["1", "2", "3", "4", "5"], G.opponents - 1, "opp")
+      + segmented("Dificuldade", ["Fácil", "Normal", "Difícil"], G.difficulty, "diff")
+      + segmented("Modo", ["Ronda rápida", "Até 500"], G.quickMode ? 0 : 1, "mode")
+      + segmented("Som", ["Ligado", "Desligado"], G.soundOn ? 0 : 1, "sound")
+      + '<div class="menu-actions">'
+      + '<button class="btn primary" data-action="play">▶&nbsp; JOGAR</button>'
+      + '<button class="btn" data-action="rules">Como jogar</button></div>'
+      + '<p class="stats-line">Partidas: ' + G.statMatches + " &nbsp;·&nbsp; Vitórias: " + G.statWins
+      + " &nbsp;·&nbsp; Rondas vencidas: " + G.statRoundsWon + "</p>";
+  }
+  function renderRules() {
+    const lines = [
+      "🎯 <strong>Objetivo:</strong> ser o primeiro a ficar sem cartas.",
+      "🃏 Baralho de <strong>112 cartas de dupla face</strong>. Começa no <strong>Lado Claro</strong> (moldura branca): vermelho, amarelo, verde e azul, números 1–9 (sem zeros).",
+      "🌙 O <strong>Lado Escuro</strong> (moldura negra) tem rosa, turquesa, laranja e roxo — e cartas mais pesadas.",
+      "👀 Como no jogo físico, vês o <strong>OUTRO LADO</strong> das cartas dos adversários, em pequeno junto a cada um — sem lhes poderes mexer. Toca num adversário para veres esse lado ampliado, com todas as cartas. Eles também veem o outro lado das tuas cartas (tu não o vês), por isso pensa bem antes de virar: podes dar uma mão forte a quem está ao teu lado!",
+      "🎨 Joga carta da mesma cor, número ou símbolo. Sem jogável, compras 1 e podes jogá-la ou guardá-la. Também podes comprar de propósito: nesse turno só podes jogar a carta comprada.",
+      "⟳ <strong>VIRA:</strong> só sobre a cor em jogo ou outra Vira. Vira tudo — montes e mãos passam para o outro lado, e o novo topo é a carta que estava no fundo do descarte. Se esse topo for Muda de Cor, quem jogou a Vira escolhe a cor nova.",
+      "☀ <strong>Lado Claro:</strong> +1 compra 1; Saltar; Inverter; Muda de Cor; Muda de Cor +2 (só sem carta da cor em jogo; desafia-se: ilegal = quem jogou compra 2; legal = desafiante compra 4).",
+      "🌙 <strong>Lado Escuro:</strong> +5 compra 5; Saltar Todos (jogas outra vez); Inverter; Muda de Cor; Muda de Cor e Compra (escolhe a cor e o próximo compra até sair essa cor; desafio: ilegal = quem jogou sofre a compra; legal = desafiante compra até à cor mais 2 extra).",
+      "⇄ Inverter a 2 jogadores funciona como Saltar.",
+      "📣 Ao ficares com 1 carta, toca em <strong>UM!</strong> Se te esqueceres e te apanharem, compras 2. Se um adversário se esquecer, toca em <strong>Apanhar!</strong>",
+      "🏆 <strong>Pontos</strong> pelo lado em que a ronda terminar: números = valor; +1 = 10; +5/Inverter/Saltar/Vira = 20; Saltar Todos = 30; Muda de Cor = 40; Muda de Cor +2 = 50; e Compra = 60. Primeiro a 500 vence (ou a ronda rápida).",
+      "💡 A <strong>Sugestão</strong> usa o outro lado visível dos adversários e avisa-te quando virar lhes daria uma mão forte, nomeando as cartas que se veem.",
+      "Formas por cor: ● ▲ ■ ◆ no claro · ♥ ★ ✚ ☾ no escuro."
+    ];
+    app.innerHTML = '<div class="rules"><h2>Como jogar</h2>'
+      + lines.map(l => "<p>" + l + "</p>").join("")
+      + '<button class="btn primary back" data-action="back">← Voltar</button></div>';
+  }
+
+  function renderGame() {
+    const bots = G.players.length - 1;
+    const myTurn = G.currentPlayer === 0 && !G.overlay && !G.roundOver;
+    const modeLabel = G.quickMode ? "Ronda rápida" : "Até 500 · Ronda " + G.round;
+    let html = '<div class="topbar">'
+      + '<span class="side-indicator">' + (G.side === SIDE.LIGHT ? "☀ LADO CLARO" : "🌙 LADO ESCURO") + "</span>"
+      + '<span class="mode-label">' + esc(modeLabel) + "</span>"
+      + '<button class="pause-btn" data-action="pause" aria-label="Pausa"' + (G.overlay ? " disabled" : "") + ">⏸</button></div>";
+
+    html += '<div class="score-chips">';
+    G.players.forEach(function (p, i) {
+      const turn = i === G.currentPlayer && !G.roundOver;
+      html += '<div class="chip' + (turn ? " turn" : "") + '">' + esc(p.name) + " &nbsp;" + p.totalScore + "</div>";
+    });
+    html += "</div>";
+
+    // Adversários em colunas iguais; miniaturas do OUTRO LADO, só leitura.
+    html += '<div class="legend">⟳ outro lado das cartas deles · toca para ampliar</div>';
+    html += '<div class="opponents">';
+    for (let i = 1; i < G.players.length; i++) {
+      const p = G.players[i];
+      const turn = i === G.currentPlayer && !G.roundOver;
+      const shown = sortHand(p.hand.slice(), otherSide(G.side));
+      const rows = miniRows(bots, shown.length);
+      const label = bots <= 3
+        ? p.name + " · " + p.hand.length + (p.hand.length === 1 ? " carta" : " cartas")
+        : p.name + " · " + p.hand.length;
+      html += '<button class="opp' + (turn ? " turn" : "") + '" data-action="peek" data-opp="' + i
+        + '" aria-label="Ver o outro lado das cartas de ' + esc(p.name) + " (" + p.hand.length + ')">'
+        + '<span class="avatar" style="background:' + p.avatarColor + '">' + esc(p.name.charAt(0))
+        + (p.hand.length === 1 && p.saidUno ? '<span class="uno-bubble">UM!</span>' : "") + "</span>"
+        + '<span class="opp-name' + (p.hand.length === 1 ? " one" : "") + '">' + esc(label)
+        + (turn && G.botScheduled ? ' <span class="thinking">…</span>' : "") + "</span>"
+        + '<span class="opp-fan' + (rows > 1 ? " rows2" : "") + '">'
+        + shown.map(c => miniHTML(c.face(otherSide(G.side)))).join("")
+        + "</span></button>";
+    }
+    html += "</div>";
+
+    const top = topCard();
+    const canDraw = myTurn;
+    const chipColor = COLORS[G.currentColor];
+    html += '<div class="table"><div class="piles">'
+      + '<button class="pile draw-pile' + (canDraw ? " can-draw" : "") + '" data-action="drawPile" '
+      + 'aria-label="Comprar uma carta do monte">'
+      + cardBackHTML()
+      + '<span class="pile-label">Comprar · ' + G.drawPile.length + "</span></button>"
+      + '<div class="pile discard-pile">' + (top ? cardHTML(top.face(G.side)) : "")
+      + '<span class="pile-label">Descarte</span></div>'
+      + "</div>"
+      + '<div class="center-info"><div class="direction" aria-label="Sentido do jogo">'
+      + (G.direction === 1 ? "↻" : "↺") + "</div>"
+      + '<span class="color-chip" style="background:' + chipColor.hex + ";color:"
+      + (chipColor.lightText ? "#14213D" : "#FFFFFF") + '">' + chipColor.shape + " " + chipColor.label
+      + "</span></div></div>";
+
+    html += '<div class="message" role="status" aria-live="polite">' + esc(G.message) + "</div>";
+
+    const unoEnabled = G.humanUnoPending || (myTurn && G.players[0].hand.length <= 2);
+    html += '<div class="actions">'
+      + '<button class="btn small" data-action="draw"' + (myTurn ? "" : " disabled") + ">🛒 Comprar</button>"
+      + '<button class="btn small" data-action="suggest"' + (myTurn ? "" : " disabled") + ">💡 Sugestão</button>"
+      + (G.unoCatchBot >= 0
+        ? '<button class="btn small danger" data-action="catch">📣 Apanhar!</button>'
+        : '<button class="btn small' + (G.humanUnoPending ? " danger" : " primary")
+          + '" data-action="uno"' + (unoEnabled ? "" : " disabled") + ">UM!</button>")
+      + "</div>";
+
+    const hand = G.players[0].hand;
+    html += '<div class="hand-label' + (myTurn ? " my-turn" : "") + '">'
+      + (myTurn ? "As tuas cartas — toca numa destacada para jogar"
+                : "As tuas cartas (" + hand.length + ")") + "</div>";
+    html += '<div class="hand' + (hand.length <= 7 ? " centered" : "") + '">';
+    for (const c of hand) {
+      const playable = myTurn && isPlayable(c, G.side, topFace(), G.currentColor);
+      const highlighted = c.id === G.suggestedCardId || (G.drawnCard && c.id === G.drawnCard.id);
+      html += '<button class="card-btn' + (playable ? " playable" : "")
+        + (c.id === G.suggestedCardId ? " suggested" : "")
+        + '" data-action="playCard" data-card-id="' + c.id
+        + '" aria-label="Jogar ' + esc(faceName(c.face(G.side))) + '">'
+        + cardHTML(c.face(G.side), { dim: myTurn && !playable, highlighted: highlighted })
+        + "</button>";
+    }
+    html += "</div>";
+    app.innerHTML = html;
+  }
+
+  function renderEnd(gameEnd) {
+    const champion = championIndex();
+    const title = gameEnd
+      ? (champion === 0 ? "🏆 Ganhaste a partida!" : "🏆 " + G.players[champion].name + " ganhou a partida")
+      : (G.roundWinner === 0 ? "🎉 Venceste a ronda " + G.round + "!"
+                             : G.players[G.roundWinner].name + " venceu a ronda " + G.round);
+    let html = '<h2 class="end-title">' + esc(title) + "</h2>"
+      + '<p class="end-points">+' + G.roundPoints + " pontos nesta ronda</p>"
+      + '<div class="score-panel">';
+    G.players.forEach(function (p, i) {
+      html += '<div class="score-row"><span class="avatar" style="background:' + p.avatarColor + '">'
+        + esc(p.name.charAt(0)) + '</span><span class="who">' + esc(p.name)
+        + (i === G.roundWinner ? " &nbsp;👑" : "") + '</span><span class="pts">' + p.totalScore + "</span></div>";
+    });
+    html += "</div><div class=\"end-actions\">";
+    if (gameEnd) {
+      html += '<button class="btn primary" data-action="again">▶ Nova partida</button>'
+        + '<button class="btn" data-action="menu">Menu</button>'
+        + '<p class="stats-line">Partidas: ' + G.statMatches + " &nbsp;·&nbsp; Vitórias: " + G.statWins
+        + " &nbsp;·&nbsp; Rondas vencidas: " + G.statRoundsWon + "</p>";
+    } else {
+      html += '<button class="btn primary" data-action="nextRound">▶ Ronda ' + (G.round + 1) + "</button>"
+        + '<button class="btn" data-action="menu">Menu</button>';
+    }
+    app.innerHTML = html + "</div>";
+  }
+
+  function renderOverlay() {
+    if (!G.overlay || G.screen !== "game") { overlayRoot.innerHTML = ""; return; }
+    let inner = "";
+    if (G.overlay === "color") {
+      const cols = colorsOf(G.side);
+      inner = "<h2>Escolhe a cor (" + SIDE_LABEL[G.side] + ')</h2><div class="color-grid">'
+        + cols.map(function (c, i) {
+            return '<button class="color-btn" data-action="color' + i + '" style="background:'
+              + COLORS[c].hex + ";color:" + (COLORS[c].lightText ? "#14213D" : "#FFFFFF") + '">'
+              + COLORS[c].shape + " " + COLORS[c].label + "</button>";
+          }).join("")
+        + "</div>"
+        + '<button class="btn" data-action="colorCancel"'
+        + ((G.pendingStarterColor || G.pendingFlipColor) ? " disabled" : "") + ">Cancelar</button>";
+    } else if (G.overlay === "challenge") {
+      const drawTwo = G.challengeKind === KIND.WILD_DRAW_TWO;
+      const body = G.players[G.challengeAttacker].name + " jogou contra ti e escolheu "
+        + COLORS[G.challengeColor].label + ". "
+        + (drawTwo
+          ? "Se desafiares e for ilegal, quem jogou compra 2. Se for legal, compras 4 e perdes a vez."
+          : "Se desafiares e for ilegal, quem jogou compra até sair " + COLORS[G.challengeColor].label
+            + ". Se for legal, compras até sair " + COLORS[G.challengeColor].label
+            + ", mais 2 extra, e perdes a vez.");
+      inner = "<h2>" + (drawTwo ? "Muda de Cor +2!" : "Muda de Cor e Compra!") + "</h2><p>" + esc(body) + "</p>"
+        + '<div class="stack"><button class="btn danger" data-action="challenge">⚔ Desafiar</button>'
+        + '<button class="btn primary" data-action="accept">'
+        + (drawTwo ? "Aceitar e comprar 2" : "Aceitar: comprar até " + COLORS[G.challengeColor].label)
+        + "</button></div>";
+    } else if (G.overlay === "reveal") {
+      inner = "<h2>◎ Compra até à cor</h2><p>" + esc(G.revealTitle) + "</p>"
+        + '<div class="reveal-grid">'
+        + G.revealCards.map(function (c, i) {
+            return cardHTML(c.face(G.side), { highlighted: i === G.revealCards.length - 1 });
+          }).join("")
+        + "</div>"
+        + '<div class="stack"><button class="btn primary" data-action="revealContinue">▶ Continuar</button></div>';
+    } else if (G.overlay === "drawChoice") {
+      inner = "<h2>Carta comprada</h2>"
+        + (G.drawnCard ? '<div class="drawn-card-wrap">' + cardHTML(G.drawnCard.face(G.side), { highlighted: true }) + "</div>" : "")
+        + '<div class="stack"><button class="btn primary" data-action="drawPlay">▶ Jogar esta carta</button>'
+        + '<button class="btn" data-action="drawPass">Guardar e passar</button></div>';
+    } else if (G.overlay === "peek" && G.peekPlayer >= 1 && G.peekPlayer < G.players.length) {
+      const p = G.players[G.peekPlayer];
+      const shown = sortHand(p.hand.slice(), otherSide(G.side));
+      const perRow = peekPerRow(shown.length);
+      inner = "<h2>👀 Cartas de " + esc(p.name) + " (" + shown.length + ")</h2>"
+        + "<p>É o outro lado das cartas (" + SIDE_LABEL[otherSide(G.side)]
+        + "): o lado que passaria a jogar se o jogo virar. Só para veres — não lhes podes mexer."
+        + (shown.length > 12 ? " Desliza para veres todas." : "") + "</p>"
+        + '<div class="peek-grid" style="grid-template-columns:repeat(' + perRow + ',1fr)">'
+        + shown.map(c => cardHTML(c.face(otherSide(G.side)))).join("")
+        + "</div>"
+        + '<div class="stack"><button class="btn primary" data-action="peekClose">Fechar</button></div>';
+    } else if (G.overlay === "pause") {
+      inner = "<h2>Pausa</h2><div class=\"stack\">"
+        + '<button class="btn primary" data-action="resume">▶ Continuar</button>'
+        + '<button class="btn" data-action="restart">↻ Reiniciar partida</button>'
+        + '<button class="btn" data-action="pauseSound">' + (G.soundOn ? "🔊 Som: ligado" : "🔇 Som: desligado") + "</button>"
+        + '<button class="btn" data-action="menu">Menu principal</button></div>';
+    }
+    overlayRoot.innerHTML = '<div class="overlay" role="dialog" aria-modal="true"><div class="panel">'
+      + inner + "</div></div>";
+  }
+
+  function render() {
+    document.body.classList.toggle("menu-bg", G.screen === "menu");
+    document.body.classList.toggle("dark-side",
+      G.screen !== "menu" && G.screen !== "rules" && G.side === SIDE.DARK);
+    document.body.classList.toggle("many-bots", G.players.length - 1 >= 4);
+    app.classList.toggle("flipping", !!G.flipping);
+    if (G.screen === "menu") renderMenu();
+    else if (G.screen === "rules") renderRules();
+    else if (G.screen === "game") renderGame();
+    else renderEnd(G.screen === "gameEnd");
+    renderOverlay();
+  }
+
+  // ------------------------------------------------------------ ações
+  function onColorChosen(color) {
+    G.overlay = null;
+    if (G.pendingStarterColor) {
+      G.pendingStarterColor = false;
+      G.currentColor = color;
+      G.message = "Escolheste " + COLORS[color].label + " para começar.";
+      render();
+      scheduleTurn();
+      return;
+    }
+    if (G.pendingFlipColor) {
+      G.pendingFlipColor = false;
+      G.currentColor = color;
+      G.message = "⟳ " + SIDE_LABEL[G.side] + " — escolheste " + COLORS[color].label + ".";
+      render();
+      scheduleTurn();
+      return;
+    }
+    const card = G.pendingWildCard;
+    G.pendingWildCard = null;
+    if (card) executePlay(0, card, color);
+    else render();
+  }
+  function onUnoButton() {
+    if (G.humanUnoPending) {
+      G.humanUnoPending = false;
+      G.players[0].saidUno = true;
+      G.message = "UM! 🎉 Disseste a tempo.";
+      soundPlay();
+      const cont = G.pendingContinuation;
+      G.pendingContinuation = null;
+      render();
+      if (cont) scheduleDelayed(cont, 500);
+      return;
+    }
+    if (G.currentPlayer === 0 && G.players[0].hand.length === 2) {
+      G.preCalledUno = true;
+      G.message = "UM! preparado — joga a penúltima carta. 🎉";
+      soundPlay();
+      render();
+    }
+  }
+  function onCatchButton() {
+    if (G.unoCatchBot < 0) return;
+    const bot = G.unoCatchBot;
+    G.unoCatchBot = -1;
+    drawCards(bot, 2, true);
+    G.message = "Apanhaste " + G.players[bot].name + " sem dizer UM!: compra 2 cartas. 😄";
+    soundAction();
+    const cont = G.pendingContinuation;
+    G.pendingContinuation = null;
+    render();
+    if (cont) scheduleDelayed(cont, 900);
+  }
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest("[data-action]");
+    if (!btn || btn.disabled) return;
+    const id = btn.getAttribute("data-action");
+    if (id.startsWith("opp")) { G.opponents = parseInt(id.slice(3), 10) + 1; saveAll(); render(); }
+    else if (id.startsWith("diff")) { G.difficulty = parseInt(id.slice(4), 10); saveAll(); render(); }
+    else if (id === "mode0") { G.quickMode = true; saveAll(); render(); }
+    else if (id === "mode1") { G.quickMode = false; saveAll(); render(); }
+    else if (id === "sound0") { G.soundOn = true; saveAll(); render(); soundPlay(); }
+    else if (id === "sound1") { G.soundOn = false; saveAll(); render(); }
+    else if (id === "play" || id === "again" || id === "restart") { G.overlay = null; startMatch(); }
+    else if (id === "rules") { G.screen = "rules"; render(); window.scrollTo(0, 0); }
+    else if (id === "back") { G.screen = "menu"; render(); }
+    else if (id === "menu") { G.generation++; G.overlay = null; G.screen = "menu"; render(); }
+    else if (id === "nextRound") { G.round++; startRound(); }
+    else if (id === "peek") {
+      if (G.screen !== "game" || G.overlay || G.roundOver) return;
+      G.peekPlayer = parseInt(btn.getAttribute("data-opp"), 10);
+      G.overlay = "peek";
+      render();
+    }
+    else if (id === "peekClose") { G.overlay = null; G.peekPlayer = -1; render(); scheduleTurn(); }
+    else if (id === "pause") { if (!G.overlay) { G.overlay = "pause"; render(); } }
+    else if (id === "resume") { G.overlay = null; render(); scheduleTurn(); }
+    else if (id === "pauseSound") { G.soundOn = !G.soundOn; saveAll(); render(); }
+    else if (id === "draw" || id === "drawPile") humanDraw();
+    else if (id === "suggest") doSuggestion();
+    else if (id === "uno") onUnoButton();
+    else if (id === "catch") onCatchButton();
+    else if (id === "playCard") {
+      const cardId = parseInt(btn.getAttribute("data-card-id"), 10);
+      const card = G.players[0].hand.find(c => c.id === cardId);
+      if (card) humanPlay(card);
+    }
+    else if (id.startsWith("color") && id !== "colorCancel") {
+      onColorChosen(colorsOf(G.side)[parseInt(id.slice(5), 10)]);
+    }
+    else if (id === "colorCancel") {
+      if (G.pendingStarterColor || G.pendingFlipColor) return;
+      G.overlay = null;
+      G.pendingWildCard = null;
+      render();
+    }
+    else if (id === "challenge") resolveChallenge(G.challengeAttacker, 0, G.challengeWasLegal);
+    else if (id === "accept") { G.overlay = null; acceptPenalty(G.challengeAttacker, 0); }
+    else if (id === "revealContinue") {
+      G.overlay = null;
+      const cont = G.revealContinuation;
+      G.revealContinuation = null;
+      render();
+      if (cont) scheduleDelayed(cont, 350);
+    }
+    else if (id === "drawPlay") {
+      G.overlay = null;
+      const c = G.drawnCard;
+      G.drawnCard = null;
+      if (c) humanPlay(c); else render();
+    }
+    else if (id === "drawPass") {
+      G.overlay = null;
+      G.drawnCard = null;
+      G.suspicionAgainstHuman = Math.min(1, G.suspicionAgainstHuman + 0.3);
+      G.message = "Guardaste a carta comprada e passas a vez.";
+      G.currentPlayer = nextIndex(0, G.direction, 1, G.players.length);
+      render();
+      scheduleDelayed(scheduleTurn, 800);
+    }
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && G.overlay === "peek") {
+      G.overlay = null; G.peekPlayer = -1; render(); scheduleTurn();
+    } else if (ev.key === "Escape" && G.screen === "game" && !G.overlay) {
+      G.overlay = "pause"; render();
+    }
+  });
+
+  render();
+})();
+}
+</script>
+</body>
+</html>
